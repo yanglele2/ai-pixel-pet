@@ -122,17 +122,24 @@ const server = createServer(async (request, response) => {
 
     if (request.method === "POST" && request.url === "/api/realtime/session") {
       logRequest("/api/realtime/session", "start", { model: realtimeModel });
-      const upstream = await fetch("https://api.openai.com/v1/realtime/sessions", {
+      const upstream = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: realtimeModel,
-          modalities: ["text", "audio"],
-          instructions:
-            "You are the intent layer for a cute pixel desktop pet. Convert user speech into set_action or learn_new_action tool-style intent JSON."
+          expires_after: {
+            anchor: "created_at",
+            seconds: 600
+          },
+          session: {
+            type: "realtime",
+            model: realtimeModel,
+            output_modalities: ["text"],
+            instructions:
+              "You are the intent layer for a cute pixel desktop pet. Convert user speech into set_action or learn_new_action tool-style intent JSON."
+          }
         })
       });
 
