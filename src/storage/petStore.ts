@@ -3,7 +3,7 @@ import type { ActionPack, PetSettings, PetSnapshot, PixelFrame, PixelPet } from 
 const STORAGE_KEY = "ai-pixel-pet.snapshot.v1";
 
 export const defaultSettings: PetSettings = {
-  adapterMode: import.meta.env.VITE_OPENAI_REALTIME_ENABLED === "true" ? "realtime" : "mock",
+  adapterMode: "mock",
   muted: false
 };
 

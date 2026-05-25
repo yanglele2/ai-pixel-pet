@@ -23,6 +23,7 @@ const server = createServer(async (request, response) => {
 
   try {
     if (request.method === "GET" && request.url === "/health") {
+      logRequest("health", 200, { hasApiKey: Boolean(apiKey) });
       sendJson(response, 200, {
         ok: true,
         imageModel,
@@ -33,12 +34,45 @@ const server = createServer(async (request, response) => {
       return;
     }
 
+    if (request.method === "GET" && (request.url === "/" || request.url === "/index.html")) {
+      logRequest("/", 200, { hasApiKey: Boolean(apiKey) });
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      response.end(`<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Pixel Pet OpenAI Proxy</title>
+    <style>
+      body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 40px; line-height: 1.6; color: #17201c; }
+      code { background: #f0eee8; padding: 2px 6px; border-radius: 4px; }
+      a { color: #126b47; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <h1>AI Pixel Pet OpenAI Proxy</h1>
+    <p>This local proxy is running and keeps <code>OPENAI_API_KEY</code> server-side.</p>
+    <ul>
+      <li>Image model: <code>${escapeHtml(imageModel)}</code></li>
+      <li>Image quality: <code>${escapeHtml(imageQuality)}</code></li>
+      <li>Realtime model: <code>${escapeHtml(realtimeModel)}</code></li>
+      <li>API key loaded: <code>${apiKey ? "true" : "false"}</code></li>
+    </ul>
+    <p>Open the app UI here: <a href="http://127.0.0.1:5173/">http://127.0.0.1:5173/</a></p>
+    <p>Machine-readable health: <a href="/health">/health</a></p>
+  </body>
+</html>`);
+      return;
+    }
+
     if (!apiKey) {
+      logRequest(request.url ?? "unknown", 503, { reason: "missing_api_key" });
       sendJson(response, 503, { error: "OPENAI_API_KEY is not configured." });
       return;
     }
 
     if (request.method === "POST" && request.url === "/api/image/pet") {
+      logRequest("/api/image/pet", "start", { model: imageModel, quality: imageQuality });
       const body = await readJson(request);
       const prompt = [
         "Create a cute pixel art desktop pet sprite sheet from the uploaded reference.",
@@ -49,6 +83,7 @@ const server = createServer(async (request, response) => {
       ].join("\n");
       const image = await generateImage(prompt);
 
+      logRequest("/api/image/pet", 200, { model: imageModel, quality: imageQuality });
       sendJson(response, 200, {
         petId: `pet_${Date.now()}`,
         name: String(body.petName ?? "像素小狗").trim() || "像素小狗",
@@ -61,6 +96,7 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === "POST" && request.url === "/api/image/action-pack") {
+      logRequest("/api/image/action-pack", "start", { model: imageModel, quality: imageQuality });
       const body = await readJson(request);
       const actionKey = String(body.actionKey ?? `custom_${Date.now()}`);
       const description = String(body.description ?? "a cute custom pet action");
@@ -74,6 +110,7 @@ const server = createServer(async (request, response) => {
       ].join("\n");
       const image = await generateImage(prompt);
 
+      logRequest("/api/image/action-pack", 200, { model: imageModel, quality: imageQuality });
       sendJson(response, 200, {
         actionKey,
         spriteUrl: image.dataUrl,
@@ -84,6 +121,7 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === "POST" && request.url === "/api/realtime/session") {
+      logRequest("/api/realtime/session", "start", { model: realtimeModel });
       const upstream = await fetch("https://api.openai.com/v1/realtime/sessions", {
         method: "POST",
         headers: {
@@ -99,12 +137,17 @@ const server = createServer(async (request, response) => {
       });
 
       const payload = await upstream.json();
+      logRequest("/api/realtime/session", upstream.status, { model: realtimeModel });
       sendJson(response, upstream.status, payload);
       return;
     }
 
+    logRequest(request.url ?? "unknown", 404);
     sendJson(response, 404, { error: "Not found." });
   } catch (error) {
+    logRequest(request.url ?? "unknown", 500, {
+      error: error instanceof Error ? error.message : "Unknown server error."
+    });
     sendJson(response, 500, { error: error instanceof Error ? error.message : "Unknown server error." });
   }
 });
@@ -177,6 +220,21 @@ function setCors(response) {
 function sendJson(response, status, payload) {
   response.writeHead(status, { "Content-Type": "application/json" });
   response.end(JSON.stringify(payload));
+}
+
+function logRequest(route, status, metadata = {}) {
+  const safeMetadata = Object.entries(metadata)
+    .map(([key, value]) => `${key}=${String(value)}`)
+    .join(" ");
+  console.log(`[${new Date().toISOString()}] ${route} status=${status}${safeMetadata ? ` ${safeMetadata}` : ""}`);
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
 function readJson(request) {

@@ -77,7 +77,7 @@ OPENAI_IMAGE_QUALITY=low
 OPENAI_REALTIME_MODEL=gpt-realtime-mini-2025-12-15
 ```
 
-Run `npm run dev:api` alongside `npm run dev` for real API-backed image generation and Realtime session creation. The browser never receives `OPENAI_API_KEY`; the local proxy reads it from `.env.local`. If an API call fails, the UI falls back to deterministic mock behavior.
+Run `npm run dev:api` alongside `npm run dev` for real API-backed image generation and Realtime session creation. The browser never receives `OPENAI_API_KEY`; the local proxy reads it from `.env.local`. The app still starts in mock mode by default; switch Settings to Realtime when you want to call the proxy. If an API call fails, the UI falls back to deterministic mock behavior.
 
 ## Data Model
 
